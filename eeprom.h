@@ -36,6 +36,10 @@ enum eeprom_adreses{
 
 #define EE_MAGIC_ADDR			EE_COUNT
 #define EE_MAGIC					0x5D		// change it when the layout is changed
+// time from the PC (tools/settime.py writes it through SWIM, then resets the chip):
+// flag, seconds, minutes, hours (BCD, 24h); ds3231Init sets the RTC and clears the flag
+#define EE_SETTIME_ADDR		(EE_MAGIC_ADDR + 1)
+#define EE_SETTIME_FLAG		0xA5
 #define FLIP_MAX					5
 #define PWM_MAX						2
 #define AP_TYPE_MAX				2

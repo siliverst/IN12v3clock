@@ -335,6 +335,12 @@ In the 12-hour format the hours are set as 12, 1…11 (AM, the colon is on), the
 If the RTC battery was empty or removed while the clock was off (DS3231 oscillator stop flag),
 the clock starts at 00:00 — set the time again.
 
+**From the PC through SWIM** (to the second, the PC time is synced by NTP): `python3 tools/settime.py`
+(default time zone `Europe/Minsk`, other: `--tz Europe/Berlin`). It needs `stm8flash` and an ST-LINK V2 connected
+as for flashing. The script puts the time into EEPROM (after the settings, they are kept) and resets the chip,
+the firmware sets the DS3231 at start. The delay of `stm8flash` is measured on every run and kept for the next one
+(`tools/.settime_delay`), so from the second run the error is ~0.01 s.
+
 ---
 
 ## **Backlight Color Adjustment Mode:**

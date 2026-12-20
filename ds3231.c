@@ -1,6 +1,7 @@
 #include "STM8S003F3.h"
 #include "ds3231.h"
 #include "i2c.h"
+#include "eeprom.h"
 
 static uint8_t ds3231_read(uint8_t reg, uint8_t *buf, uint8_t n);
 static void ds3231_write(uint8_t reg, uint8_t *buf, uint8_t n);
@@ -9,7 +10,8 @@ static void ds3231_write(uint8_t reg, uint8_t *buf, uint8_t n);
 - the oscillator must run on battery (EOSC = 0, it is 0 after power on, but could be set by another firmware);
 - if the oscillator was stopped (OSF, battery was empty or removed), the time is garbage: set 00:00:00;
 - the clock works in 24h format only: if the RTC is in 12h mode (set by another firmware),
-  convert the hours register to 24h.
+  convert the hours register to 24h;
+- if the PC left the time in EEPROM (tools/settime.py), set it (seconds, minutes, hours in BCD) and clear the flag.
 */
 void ds3231Init(void)
 {
@@ -34,6 +36,16 @@ void ds3231Init(void)
 			if ((h12 & 0x0F) > 0x09) {h12 += 0x06;}					// BCD correction
 		}
 		ds3231_write(HOURS_ADDR, &h12, 1);
+	}
+	if (EEPROM_readByte(EE_SETTIME_ADDR) == EE_SETTIME_FLAG){
+		cs[0] = EEPROM_readByte(EE_SETTIME_ADDR + 1);								// seconds
+		cs[1] = EEPROM_readByte(EE_SETTIME_ADDR + 2);								// minutes
+		h = EEPROM_readByte(EE_SETTIME_ADDR + 3);										// hours
+		if ((cs[0] < 0x60) && ((cs[0] & 0x0F) < 10) && (cs[1] < 0x60) && ((cs[1] & 0x0F) < 10) &&
+		    (h < 0x24) && ((h & 0x0F) < 10)){
+			ds3231_write_time(&cs[0], &cs[1], &h);
+		}
+		EEPROM_writeByte(EE_SETTIME_ADDR, 0);
 	}
 }
 
