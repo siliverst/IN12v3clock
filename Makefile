@@ -1,7 +1,7 @@
 #######################
 # SDCC build on Linux / macOS: make, make clean, make flash
 # The same options as tools/build.py sdcc, output in build/sdcc (precompiled SDCC/ is not touched).
-# Requires: sdcc (4.5 is tested, older versions may not fit into 8 KB), make, objcopy (binutils);
+# Requires: sdcc (4.6 is tested; 4.5 works, older versions may not fit into 8 KB), make, objcopy (binutils);
 # make flash: stm8flash (https://github.com/vdudouyt/stm8flash) and ST-LINK V2.
 #######################
 
