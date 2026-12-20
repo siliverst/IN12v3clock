@@ -6,6 +6,13 @@
 static uint8_t ds3231_read(uint8_t reg, uint8_t *buf, uint8_t n);
 static void ds3231_write(uint8_t reg, uint8_t *buf, uint8_t n);
 
+// seconds, minutes, hours: valid BCD, 24h (bit 7 of the seconds and minutes, bit 6 of the hours are 0)
+static uint8_t timeOk(uint8_t *t)
+{
+	return (t[0] < 0x60) && ((t[0] & 0x0F) < 10) && (t[1] < 0x60) && ((t[1] & 0x0F) < 10) &&
+	       (t[2] < 0x24) && ((t[2] & 0x0F) < 10);
+}
+
 /*
 - the oscillator must run on battery (EOSC = 0, it is 0 after power on, but could be set by another firmware);
 - if the oscillator was stopped (OSF, battery was empty or removed), the time is garbage: set 00:00:00;
@@ -16,6 +23,7 @@ static void ds3231_write(uint8_t reg, uint8_t *buf, uint8_t n);
 void ds3231Init(void)
 {
 	uint8_t h, h12;
+	uint8_t t[3];
 	uint8_t cs[2];																			// control, status
 	
 	i2c_init();
@@ -38,26 +46,35 @@ void ds3231Init(void)
 		ds3231_write(HOURS_ADDR, &h12, 1);
 	}
 	if (EEPROM_readByte(EE_SETTIME_ADDR) == EE_SETTIME_FLAG){
-		cs[0] = EEPROM_readByte(EE_SETTIME_ADDR + 1);								// seconds
-		cs[1] = EEPROM_readByte(EE_SETTIME_ADDR + 2);								// minutes
-		h = EEPROM_readByte(EE_SETTIME_ADDR + 3);										// hours
-		if ((cs[0] < 0x60) && ((cs[0] & 0x0F) < 10) && (cs[1] < 0x60) && ((cs[1] & 0x0F) < 10) &&
-		    (h < 0x24) && ((h & 0x0F) < 10)){
-			ds3231_write_time(&cs[0], &cs[1], &h);
-		}
+		t[0] = EEPROM_readByte(EE_SETTIME_ADDR + 1);								// seconds
+		t[1] = EEPROM_readByte(EE_SETTIME_ADDR + 2);								// minutes
+		t[2] = EEPROM_readByte(EE_SETTIME_ADDR + 3);								// hours
+		if (timeOk(t)) {ds3231_write(SECONDS_ADDR, t, sizeof(t));}
 		EEPROM_writeByte(EE_SETTIME_ADDR, 0);
 	}
 }
 
-// time is in BCD, the values are not changed if the RTC does not answer
+/*
+time is in BCD, the values are not changed if the RTC does not answer or the read is broken:
+a bit error on the software I2C would show a wrong digit for 50ms (the time is read every 50ms).
+A new time is taken when it is valid and the same in two reads one after another (50ms later),
+the first read at start (iface_init) at once.
+*/
 void ds3231_read_time(uint8_t *seconds, uint8_t *minutes, uint8_t *hours)
 {
+	static uint8_t last[3] = {0xFF, 0xFF, 0xFF};
 	uint8_t t[3];
+	uint8_t same;
 
-	if (ds3231_read(SECONDS_ADDR, t, sizeof(t))){
-		*seconds = t[0] & 0x7F;
-		*minutes = t[1] & 0x7F;
-		*hours = t[2] & 0x3F;		// 24h format, bit 6 = 0
+	if (!ds3231_read(SECONDS_ADDR, t, sizeof(t))) {return;}
+	same = ((t[0] == last[0]) && (t[1] == last[1]) && (t[2] == last[2])) || (last[0] == 0xFF);
+	last[0] = t[0];
+	last[1] = t[1];
+	last[2] = t[2];
+	if (same && timeOk(t)){
+		*seconds = t[0];
+		*minutes = t[1];
+		*hours = t[2];
 	}
 }
 

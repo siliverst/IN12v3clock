@@ -77,6 +77,8 @@ with tempfile.TemporaryDirectory() as tmp:
     time.sleep(0.5)
     stm8flash("-r", image)         # the firmware clears the flag when it has set the RTC
     applied = open(image, "rb").read()[SETTIME_ADDR] != FLAG
+    # a SWIM read leaves the CPU stalled (the tubes show what is left in the 595): start the firmware
+    subprocess.run([STM8FLASH, "-c", "stlinkv2", "-p", "stm8s003f3", "-R"], capture_output=True)
 
 print("set %s (%s), the clock is %s by %.2f s; stm8flash delay %.2f s (saved for the next run)"
       % (t.strftime("%H:%M:%S"), args.tz, "ahead" if error >= 0 else "behind", abs(error), measured))

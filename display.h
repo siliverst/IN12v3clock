@@ -21,7 +21,7 @@ void displaySetPwm(uint8_t f);
 uint8_t displayGetBright(void);
 void displayNixie(uint8_t *data, uint8_t full_bright_bitmask);
 void displayDot (uint8_t bright);
-void displayDotPulse (uint8_t odd);
+void displayDotPulse (uint8_t sec);
 void displayWaitLongPhase(void);
 void displayDotPulseProc (void);
 
