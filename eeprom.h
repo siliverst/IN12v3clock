@@ -10,7 +10,7 @@ extern "C" {
 enum eeprom_adreses{
 	ZERO_ADDR,								// 1.1 leading zero of the hours
 	F1224_ADDR,								// 1.2 12/24h
-	COLON_ADDR,								// 1.3 colon: 0 - pulse, 1 - on, 2 - off, 3 - slow pulse, 4, 5 - blinking
+	COLON_ADDR,								// 1.3 colon: 0 - pulse, 1 - on, 2 - off, 3 - slow pulse, 4, 5 - blinking, 6, 7 - slow pulse 3 and 5 times slower
 	BRIGHT_ADDR,							// 2.1 digits brightness, day, 5..99%
 	NIGHT_BR_ADDR,						// 2.2 digits brightness, night, 0, 5..99%
 	RGB_BR_ADDR,							// 2.3 backlight brightness, day, 0..99%
@@ -36,6 +36,10 @@ enum eeprom_adreses{
 
 #define EE_MAGIC_ADDR			EE_COUNT
 #define EE_MAGIC					0x5D		// change it when the layout is changed
+// time from the PC (tools/settime.py writes it through SWIM, then resets the chip):
+// flag, seconds, minutes, hours (BCD, 24h); ds3231Init sets the RTC and clears the flag
+#define EE_SETTIME_ADDR		(EE_MAGIC_ADDR + 1)
+#define EE_SETTIME_FLAG		0xA5
 #define FLIP_MAX					5
 #define PWM_MAX						2
 #define AP_TYPE_MAX				2

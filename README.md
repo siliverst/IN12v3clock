@@ -10,7 +10,7 @@ Alternate firmware for the GeekStyles IN12 V3 Nixie nixieclock PCB.
   - digits PWM 100/200/400 Hz with flicker free updates, fast 595 shift out (assembler);
   - minute change effects (fade, roll, train, elastic), antipoisoning effects, glitches
     (ideas from [NixieClock v2](https://github.com/AlexGyver/NixieClock_v2) by AlexGyver);
-  - 6 colon modes, leading zero, 12/24-hour format;
+  - 8 colon modes, leading zero, 12/24-hour format;
   - settings menu by groups, the night start and end set as a time;
   - DS3231: ~100 kHz I2C, the oscillator is enabled, the lost time (empty battery) is reset to 00:00;
   - command line build and flashing (`tools/`), many bug fixes. Cosmic: ~6.6 KB of 8 KB.
@@ -59,7 +59,7 @@ What to install (Windows):
 | Tool | Needed for | Where | Default path (used if no path is set) |
 |------|-----------|-------|----------------------------------------|
 | **Cosmic CXSTM8** (free license, registration) | build, the main compiler | [cosmicsoftware.com](https://www.cosmicsoftware.com/download_stm8_free.php) | `C:\Program Files (x86)\COSMIC\FSE_Compilers\CXSTM8` |
-| **SDCC** 4.x (4.5 is tested) | build, alternative (the binary is ~0.8 KB larger) | [sdcc.sourceforge.net](https://sdcc.sourceforge.net) | `C:\Program Files\SDCC\bin` |
+| **SDCC** 4.x (4.6 is tested, 4.5 works) | build, alternative (the binary is ~0.8 KB larger) | [sdcc.sourceforge.net](https://sdcc.sourceforge.net) | `C:\Program Files\SDCC\bin` |
 | **Python 3** | build and flash scripts in `tools/` | [python.org](https://www.python.org) | in `PATH` |
 | **ST Visual Programmer (STVP)** + ST-LINK driver | flashing (`STVP_CmdLine.exe`) | [st.com](https://www.st.com/en/development-tools/stvp-stm8.html) | `C:\Program Files (x86)\STMicroelectronics\st_toolset\stvp\STVP_CmdLine.exe` |
 | **VS Code** + C/C++ extension | editor (optional) | [code.visualstudio.com](https://code.visualstudio.com) | |
@@ -216,7 +216,7 @@ Q7 -> 2003A U14 I5, O5-> N1 9
 
  **When using SDCC:**
  - Windows: VS Code task `Build SDCC` or `python tools/build.py sdcc` (see below).
- - Linux / macOS: install `sdcc` (4.5 is tested, older versions may not fit into 8 KB), `make`, `binutils`, then in the project folder:
+ - Linux / macOS: install `sdcc` (4.6 is tested, 4.5 works, older versions may not fit into 8 KB), `make`, `binutils`, then in the project folder:
    - `make` — build to `build/sdcc/main.ihx` and `main.s19`, `make clean` — remove the build;
    - `make flash` — flash through ST-LINK V2 with [stm8flash](https://github.com/vdudouyt/stm8flash) (option bytes and EEPROM are not touched).
  - Or use the precompiled files (`main.s19` or `main.ihx`) located in the `SDCC` directory.
@@ -335,6 +335,12 @@ In the 12-hour format the hours are set as 12, 1…11 (AM, the colon is on), the
 If the RTC battery was empty or removed while the clock was off (DS3231 oscillator stop flag),
 the clock starts at 00:00 — set the time again.
 
+**From the PC through SWIM** (to the second, the PC time is synced by NTP): `python3 tools/settime.py`
+(default time zone `Europe/Minsk`, other: `--tz Europe/Berlin`). It needs `stm8flash` and an ST-LINK V2 connected
+as for flashing. The script puts the time into EEPROM (after the settings, they are kept) and resets the chip,
+the firmware sets the DS3231 at start. The delay of `stm8flash` is measured on every run and kept for the next one
+(`tools/.settime_delay`), so from the second run the error is ~0.01 s.
+
 ---
 
 ## **Backlight Color Adjustment Mode:**
@@ -374,6 +380,9 @@ the clock starts at 00:00 — set the time again.
          `3` — Slow pulse: lights up smoothly (0.5 s), stays on (0.5 s), goes out smoothly (0.5 s), stays off (0.5 s)  
          `4` — Blinking: 0.5 s on, 0.5 s off  
          `5` — Slow blinking: 1 s on, 1 s off  
+         `6` — Slower pulse: as `3`, 3 times slower (1.5 s steps, 6 s cycle)  
+         `7` — Slowest pulse: as `3`, 5 times slower (2.5 s steps, 10 s cycle)  
+         The pulses `3`, `6`, `7` are in step with the minute: a cycle starts at the second 00.  
 
     **2. Brightness** (counts down 99 → 0 and shows the brightness being set; `99` is the full brightness, 100%)  
     **2.1** Digits, day: `5–99%`  

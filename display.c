@@ -25,7 +25,7 @@ static uint16_t	dimLevel;													// on time of the dim digits, timer ticks
 static uint8_t	bright0;													// current digits brightness, %
 static uint8_t	pwmDiv = 1;												// TIM2 periods in 10ms
 static uint8_t	dotPulseCounter;
-static uint8_t	dotOdd;														// odd second, for the 2s pulse
+static uint8_t	dotSec;														// seconds 0..59: the slow modes are in step with the minute
 volatile uint8_t flag10ms;
 
 static void displayRender(void);
@@ -201,17 +201,19 @@ void displayWaitLongPhase(void)
 	}
 }
 
-// at a new second
-void displayDotPulse (uint8_t odd)
+// at a new second, sec - the seconds 0..59
+void displayDotPulse (uint8_t sec)
 {
 	dotPulseCounter = 0;
-	dotOdd = odd;
+	dotSec = sec;
 }
 
 // every 10ms in the time display, works 1s after displayDotPulse() only
 void displayDotPulseProc (void)
 {
 	uint8_t c = dotPulseCounter;
+	uint8_t n, sec;
+	uint16_t p, seg;
 	
 	if (c < 100) {
 		switch (e.colonBlinkingType) {
@@ -222,15 +224,27 @@ void displayDotPulseProc (void)
 				displayDot(100);
 				break;
 			case 3:																		// 2s: 0.5s lights up, 0.5s on, 0.5s goes out, 0.5s off
-				c = (c < 50) ? c * 2 + 2 : 100;					// 2..100, then hold
-				if (dotOdd) {c = 100 - c;}
+			case 6:																		// the same, 6s: 1.5s steps
+			case 7:																		// the same, 10s: 2.5s steps
+				n = (e.colonBlinkingType == 3) ? 1 : (e.colonBlinkingType == 6) ? 3 : 5;	// seconds in a half cycle
+				// the second in the cycle (60s is a multiple of it). Not "dotSec % (2*n)": SDCC 4.5 lost dotSec there
+				// (--max-allocs-per-node 100000) and divided 2*n by itself, the cycle started again every second
+				for (sec = dotSec; sec >= 2*n; sec -= 2*n) {}
+				p = (uint16_t)sec * 100 + c;						// 10ms ticks from the cycle start
+				seg = 50 * n;														// ticks in a step
+				c = (uint8_t)((p % seg + 1) * 100 / seg);	// ramp up to 100
+				switch (p / seg){
+					case 1: c = 100; break;
+					case 2: c = 100 - c; break;
+					case 3: c = 0; break;
+				}
 				displayDotLevel((uint16_t)c * c);			// square: the eye sees the low part of the ramp better
 				break;
 			case 4:																		// 0.5s on, 0.5s off
 				displayDot(c < 50 ? 100 : 0);
 				break;
 			case 5:																		// 1s on, 1s off
-				displayDot(dotOdd ? 0 : 100);
+				displayDot((dotSec & 1) ? 0 : 100);
 				break;
 			default:
 				displayDot(0);

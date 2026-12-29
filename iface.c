@@ -20,7 +20,7 @@ static void iface_disp2bcdDigit (uint8_t value, uint8_t *d0, uint8_t *d1);
 // settings menu: the item number "group item" of every step (BCD)
 static const uint8_t menuNum[SETUP_MENU_LAST + 1] = {0x11, 0x12, 0x13, 0x21, 0x22, 0x23, 0x24, 0x25, 0x31, 0x32, 0x32, 0x33, 0x33,
                                                      0x41, 0x42, 0x43, 0x44, 0x45};
-static uint8_t dotOdd;					// colon preview in the menu
+static uint8_t dotSec;					// colon preview in the menu: seconds 0..59
 
 static uint16_t nowMinutes;		// current time, minutes from midnight
 static uint8_t rgbBlink;			// 100ms ticks of the backlight blinking, see RGBtoggle()
@@ -134,7 +134,7 @@ void iface_50ms_proc (void)
 #endif
 		if (i.seconds != secondsLast){
 			secondsLast = i.seconds;
-			displayDotPulse(i.seconds & 1);			// BCD, bit 0 is the parity
+			displayDotPulse(bcd_to_decimal(i.seconds));
 		}
 	}
 }
@@ -323,8 +323,8 @@ static void iface_display(void)
 			if (s != SETUP_COLON){
 				displayDot(100);
 			}else if (!i.counter1s){
-				dotOdd ^= 1;
-				displayDotPulse(dotOdd);				// preview of the colon mode
+				if (++dotSec > 59) {dotSec = 0;}
+				displayDotPulse(dotSec);				// preview of the colon mode
 			}
 			break;
 	}
