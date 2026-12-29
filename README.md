@@ -13,7 +13,7 @@ Alternate firmware for the GeekStyles IN12 V3 Nixie nixieclock PCB.
   - 8 colon modes, leading zero, 12/24-hour format;
   - settings menu by groups, the night start and end set as a time;
   - DS3231: ~100 kHz I2C, the oscillator is enabled, the lost time (empty battery) is reset to 00:00;
-  - command line build and flashing (`tools/`), many bug fixes. Cosmic: ~6.6 KB of 8 KB.
+  - command line build and flashing (`tools/`), many bug fixes. Cosmic: ~6.9 KB of 8 KB.
 - **1.00**: Initial release.
 
 ## Description
