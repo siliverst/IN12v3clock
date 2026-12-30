@@ -4,17 +4,21 @@
 Alternate firmware for the GeekStyles IN12 V3 Nixie nixieclock PCB.
 
 ## Version
+- **2.01**: the settings of 2.00 are kept after the update:
+  - the time can be set from the PC through the ST-LINK, to the second ([how to](#setting-the-time-from-the-pc)), by [eg-ops](https://github.com/eg-ops);
+  - 2 new colon modes: slow pulses of 6 s and 10 s (menu item 1.3, 8 modes in total), all the slow pulses are in step with the minute;
+  - protection against RTC read errors: a wrong digit could appear for a moment;
+  - SDCC 4.6 is supported. Cosmic: ~6.9 KB of 8 KB.
 - **2.00**: Rework of the firmware:
   - day and night modes with smooth brightness change, separate digits and backlight brightness, the night digits can be off;
   - perceptually linear backlight brightness (CIE lightness), backlight on/off by K2 for day and night separately;
   - digits PWM 100/200/400 Hz with flicker free updates, fast 595 shift out (assembler);
   - minute change effects (fade, roll, train, elastic), antipoisoning effects, glitches
     (ideas from [NixieClock v2](https://github.com/AlexGyver/NixieClock_v2) by AlexGyver);
-  - 8 colon modes, leading zero, 12/24-hour format;
+  - 6 colon modes, leading zero, 12/24-hour format;
   - settings menu by groups, the night start and end set as a time;
   - DS3231: ~100 kHz I2C, the oscillator is enabled, the lost time (empty battery) is reset to 00:00;
-  - the time can be set from the PC through the ST-LINK ([how to](#setting-the-time-from-the-pc));
-  - command line build and flashing (`tools/`), many bug fixes. Cosmic: ~6.9 KB of 8 KB.
+  - command line build and flashing (`tools/`), many bug fixes.
 - **1.00**: Initial release.
 
 ## Description
@@ -297,8 +301,7 @@ The stm8flash commands are not tested by the author on this board (the Windows w
 `tools/settime.py` sets the clock to the PC time through the ST-LINK, to the second. No buttons are needed, the settings are kept.
 
 **What you need:**
-- the clock with the firmware from `Release/` or `SDCC/` of this repository, or your own build
-  (the files of the v2.00 release on GitHub are older and do not have this function);
+- the clock with the firmware 2.01 or newer;
 - an ST-LINK V2 connected as for [flashing](#flashing), the clock powered;
 - [stm8flash](https://github.com/vdudouyt/stm8flash) in `PATH` (or its full path in the environment variable `STM8FLASH`).
   STVP does not fit: its command line cannot save the EEPROM to a file, and the script needs that to keep the settings;
