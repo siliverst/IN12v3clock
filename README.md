@@ -320,12 +320,12 @@ set 14:25:30 (Europe/Berlin), the clock is ahead by 0.01 s; stm8flash delay 0.85
 ```
 The clock restarts and shows the new time. It does not know about the daylight saving time: run the script again after the change.
 
-**stm8flash on Windows:** there is no official binary. Two ways:
+**stm8flash on Windows:** the authors do not publish a binary. Two ways:
+- take `stm8flash.exe` from the [releases of the fork for Windows](https://github.com/siliverst/stm8flash/releases)
+  and put it into a folder from `PATH`. It works with the ST-LINK driver installed with STVP, close STVP before the use;
 - WSL 2 with [usbipd-win](https://github.com/dorssel/usbipd-win), build `stm8flash` and run the script inside WSL.
   In PowerShell: `usbipd list`, then `usbipd bind --busid <id>` (once, as administrator) and `usbipd attach --wsl --busid <id>`.
-  While the ST-LINK is attached to WSL, STVP does not see it; to return it: `usbipd detach --busid <id>`;
-- a native build in MSYS2 with `libusb`. `espstlink.c` and `libespstlink.c` need `termios.h` and do not compile there,
-  replace them with empty functions (they are for another programmer, not for the ST-LINK).
+  While the ST-LINK is attached to WSL, STVP does not see it; to return it: `usbipd detach --busid <id>`.
 
 **If it does not work:**
 
