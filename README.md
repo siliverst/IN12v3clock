@@ -13,6 +13,7 @@ Alternate firmware for the GeekStyles IN12 V3 Nixie nixieclock PCB.
   - 8 colon modes, leading zero, 12/24-hour format;
   - settings menu by groups, the night start and end set as a time;
   - DS3231: ~100 kHz I2C, the oscillator is enabled, the lost time (empty battery) is reset to 00:00;
+  - the time can be set from the PC through the ST-LINK ([how to](#setting-the-time-from-the-pc));
   - command line build and flashing (`tools/`), many bug fixes. Cosmic: ~6.9 KB of 8 KB.
 - **1.00**: Initial release.
 
@@ -230,6 +231,7 @@ Q7 -> 2003A U14 I5, O5-> N1 9
    (shows the reset cause at start), `-DAP_TEST` (test: the time runs 6 times faster, antipoisoning every minute).
  - `python tools/eedata.py` regenerates the default EEPROM file from the sources (after a change of the settings layout).
  - `python tools/flash.py [release] [sdcc] [data]` flashes `build/cosmic/in12v3clock.s19` through ST-LINK (SWIM) with `STVP_CmdLine`, option bytes are not touched; `data` also writes the default EEPROM file; `release` flashes the precompiled `Release/in12v3clock.s19` (no compiler needed).
+ - `python tools/settime.py` sets the clock time from the PC (needs `stm8flash`), see [Setting the Time from the PC](#setting-the-time-from-the-pc).
 2. Flash the firmware, see [Flashing](#flashing).
 3. Verify the board's functionality.
 
@@ -291,6 +293,50 @@ The stm8flash commands are not tested by the author on this board (the Windows w
 
 ---
 
+## Setting the Time from the PC
+`tools/settime.py` sets the clock to the PC time through the ST-LINK, to the second. No buttons are needed, the settings are kept.
+
+**What you need:**
+- the clock with the firmware from `Release/` or `SDCC/` of this repository, or your own build
+  (the files of the v2.00 release on GitHub are older and do not have this function);
+- an ST-LINK V2 connected as for [flashing](#flashing), the clock powered;
+- [stm8flash](https://github.com/vdudouyt/stm8flash) in `PATH` (or its full path in the environment variable `STM8FLASH`).
+  STVP does not fit: its command line cannot save the EEPROM to a file, and the script needs that to keep the settings;
+- Python 3.9 or newer (on Windows also `python -m pip install tzdata`);
+- the PC time synced with the Internet.
+
+**How to use** (in the project folder; on Windows `python` instead of `python3`):
+```bash
+python3 tools/settime.py --tz Europe/Berlin      # your time zone, without --tz: Europe/Minsk
+```
+Run it twice the first time. The script measures the delay of `stm8flash` on every run and keeps it for the next one
+(in `tools/.settime_delay`): the first run can be about 1 s off, from the second one the error is ~0.01 s.
+The output looks like this:
+```
+set 14:25:30 (Europe/Berlin), the clock is ahead by 0.01 s; stm8flash delay 0.85 s (saved for the next run)
+```
+The clock restarts and shows the new time. It does not know about the daylight saving time: run the script again after the change.
+
+**stm8flash on Windows:** there is no official binary. Two ways:
+- WSL 2 with [usbipd-win](https://github.com/dorssel/usbipd-win), build `stm8flash` and run the script inside WSL.
+  In PowerShell: `usbipd list`, then `usbipd bind --busid <id>` (once, as administrator) and `usbipd attach --wsl --busid <id>`.
+  While the ST-LINK is attached to WSL, STVP does not see it; to return it: `usbipd detach --busid <id>`;
+- a native build in MSYS2 with `libusb`. `espstlink.c` and `libespstlink.c` need `termios.h` and do not compile there,
+  replace them with empty functions (they are for another programmer, not for the ST-LINK).
+
+**If it does not work:**
+
+| Message | Reason |
+|---------|--------|
+| `stm8flash failed (ST-LINK attached? clock powered?)` | no connection: check the wires, the clock power, and that STVP is closed |
+| `EEPROM layout magic is not 0x5D` | the clock has another firmware (original, 1.00) or a version that does not match these sources: flash it from this folder |
+| `the firmware did not take the time` | the firmware is older than this function: flash the current one |
+
+**How it works:** the script reads the EEPROM, adds the time after the settings, writes it back and resets the chip
+exactly on a whole second. At start the firmware finds the time in the EEPROM, sets the DS3231 and clears the mark.
+
+---
+
 # **Clock Control and Setup Guide**
 
 <details>
@@ -335,11 +381,8 @@ In the 12-hour format the hours are set as 12, 1…11 (AM, the colon is on), the
 If the RTC battery was empty or removed while the clock was off (DS3231 oscillator stop flag),
 the clock starts at 00:00 — set the time again.
 
-**From the PC through SWIM** (to the second, the PC time is synced by NTP): `python3 tools/settime.py`
-(default time zone `Europe/Minsk`, other: `--tz Europe/Berlin`). It needs `stm8flash` and an ST-LINK V2 connected
-as for flashing. The script puts the time into EEPROM (after the settings, they are kept) and resets the chip,
-the firmware sets the DS3231 at start. The delay of `stm8flash` is measured on every run and kept for the next one
-(`tools/.settime_delay`), so from the second run the error is ~0.01 s.
+The time can also be set from the PC through the ST-LINK, to the second:
+see [Setting the Time from the PC](#setting-the-time-from-the-pc).
 
 ---
 
