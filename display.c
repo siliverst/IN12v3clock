@@ -254,17 +254,28 @@ void displayDotPulseProc (void)
 	}
 }
 
+/*
+Clear the TIM2 flags by a byte write only (rc_w0: writing 1 does not change a flag). A bit clear (bres) reads SR1 and
+writes it back: a flag set in between is lost. The dot CC2 is often a few ticks before the update, so the update was lost:
+for a whole period the digits were off and the dot was on (seen at 400Hz on the slow pulses).
+*/
+#define TIM2_CLEAR(flags)		(sfr_TIM2.SR1.byte = (uint8_t)~(flags))
+
 ISR_HANDLER (TIM2_UPD_ISR, _TIM2_OVR_UIF_VECTOR_)
 {
 	static uint8_t pwmCount;
 	
 	DOT_PIN = 0;
+	// a short dot pulse: CC2 comes just before the update, but the update ISR has the higher priority and is run first.
+	// The late CC2 would switch the dot on for the whole next period (a flash at the ends of the ramp, mostly at 400Hz):
+	// drop it. Not at the almost full brightness: there CC2 is at the period start and belongs to this period
+	if (sfr_TIM2.CCR2H.byte) {TIM2_CLEAR(0x04);}
 	hc595ChainShiftOut(frames[front]);
 	if (++pwmCount >= pwmDiv){
 		pwmCount = 0;
 		flag10ms = 1;
 	}
-	sfr_TIM2.SR1.UIF = 0;
+	TIM2_CLEAR(0x01);		// UIF
   return;
 } // TIM2_UPD_ISR
 
@@ -276,13 +287,13 @@ ISR_HANDLER (TIM2_CAP_ISR, _TIM2_CAPCOM_CC1IF_VECTOR_)
 		if (sfr_TIM2.IER.CC1IE){
 			hc595ChainShiftOut(frames[front] + FRAME_SIZE);
 		}
-		sfr_TIM2.SR1.CC1IF = 0;
+		TIM2_CLEAR(0x02);		// CC1IF
 	}
 	if(sfr_TIM2.SR1.CC3IF){
 		if (sfr_TIM2.IER.CC3IE){
 			hc595ChainShiftOut(frames[front] + 2*FRAME_SIZE);
 		}
-		sfr_TIM2.SR1.CC3IF = 0;
+		TIM2_CLEAR(0x08);		// CC3IF
 	}
 	
 	//for dot
@@ -291,7 +302,7 @@ ISR_HANDLER (TIM2_CAP_ISR, _TIM2_CAPCOM_CC1IF_VECTOR_)
 		if (sfr_TIM2.IER.CC2IE){
 			DOT_PIN = 1;
 		}
-		sfr_TIM2.SR1.CC2IF = 0;
+		TIM2_CLEAR(0x04);		// CC2IF
 	}
   return;
 } // TIM2_CAP_ISR
