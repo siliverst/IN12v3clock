@@ -287,7 +287,7 @@ Install [STVP](https://www.st.com/en/development-tools/stvp-stm8.html) (it also 
 ### Windows: command line or VS Code
 `python tools/flash.py [release] [sdcc] [data]` or the VS Code task `Flash` (see [Working in VS Code](#working-in-vs-code)).
 It uses `STVP_CmdLine.exe` from STVP, writes the program memory (and the default EEPROM with `data`), verifies it,
-never touches the option bytes. Set `AFR0` once with the STVP GUI.
+never touches the option bytes. Set `AFR0` once with the STVP GUI or with [stm8flash](#windows-stm8flash).
 
 ### Windows: stm8flash
 One small `stm8flash.exe`, the same commands as on Linux.
@@ -307,7 +307,11 @@ stm8flash -c stlinkv2 -p stm8s003f3 -s flash -v Release/in12v3clock.s19      # v
 stm8flash -c stlinkv2 -p stm8s003f3 -R                              # restart the clock: it is stopped after a verify or a read
 stm8flash -c stlinkv2 -p stm8s003f3 -s eeprom -w in12v3clock_Programmer/in12v3clock_STVP_data.hex   # reset the settings to the defaults
 ```
-A new chip: set the option byte `AFR0` once with STVP (see above), without it the green backlight does not work.
+Once for a new chip, the option byte `AFR0` (without it the green backlight does not work):
+```powershell
+stm8flash -c stlinkv2 -p stm8s003f3 -s opt -w in12v3clock_Programmer/in12v3clock_stm8flash_opt.hex
+```
+Use this file only with stm8flash, and `in12v3clock_STVP_OPTION BYTE.hex` only with STVP: stm8flash needs the complementary bytes (NOPT) in the file, STVP adds them itself.
 
 ### Linux / macOS: stm8flash
 [stm8flash](https://github.com/vdudouyt/stm8flash) works with ST-LINK V2 (on Linux add the udev rule from its README
@@ -318,8 +322,7 @@ stm8flash -c stlinkv2 -p stm8s003f3 -s flash -w build/sdcc/main.ihx
 stm8flash -c stlinkv2 -p stm8s003f3 -s flash -w Release/in12v3clock.s19          # the precompiled Cosmic firmware
 stm8flash -c stlinkv2 -p stm8s003f3 -s eeprom -w in12v3clock_Programmer/in12v3clock_STVP_data.hex   # settings reset (optional)
 # option bytes, once for a new chip: OPT0..NOPT5 with AFR0 = 1 (OPT2 = 0x01, NOPT2 = 0xFE)
-printf '\x00\x00\xff\x01\xfe\x00\xff\x00\xff\x00\xff' > opt.bin
-stm8flash -c stlinkv2 -p stm8s003f3 -s opt -w opt.bin
+stm8flash -c stlinkv2 -p stm8s003f3 -s opt -w in12v3clock_Programmer/in12v3clock_stm8flash_opt.hex
 ```
 
 ---
