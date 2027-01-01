@@ -56,6 +56,7 @@ The repository has the ready firmware of the current version, no compiler is nee
      & "C:\Program Files (x86)\STMicroelectronics\st_toolset\stvp\STVP_CmdLine.exe" -BoardName=ST-LINK -Port=USB -ProgMode=SWIM -Device=STM8S003F3 -no_loop -no_log -no_progress -verif -no_progOption -no_progData -FileProg=Release\in12v3clock.s19
      ```
    - STVP window: open the project `in12v3clock_Programmer/in12v3clock_STVP.stp`, tab **PROGRAM MEMORY**, `Program > Current tab`
+   - Windows, `stm8flash.exe` instead of STVP: see [Windows: stm8flash](#windows-stm8flash)
    - Linux / macOS: `stm8flash -c stlinkv2 -p stm8s003f3 -s flash -w Release/in12v3clock.s19`
 
    Success: `<<< Programming PROGRAM MEMORY succeeds` and `<<< Verifying PROGRAM MEMORY succeeds`
@@ -288,6 +289,26 @@ Install [STVP](https://www.st.com/en/development-tools/stvp-stm8.html) (it also 
 It uses `STVP_CmdLine.exe` from STVP, writes the program memory (and the default EEPROM with `data`), verifies it,
 never touches the option bytes. Set `AFR0` once with the STVP GUI.
 
+### Windows: stm8flash
+One small `stm8flash.exe`, the same commands as on Linux.
+1. Download `stm8flash-windows-x64.zip` from the [releases of the fork for Windows](https://github.com/siliverst/stm8flash/releases),
+   put `stm8flash.exe` into a folder from `PATH` (or into the project folder and write `.\stm8flash` in the commands).
+2. The ST-LINK driver is needed, it is installed with [STVP](https://www.st.com/en/development-tools/stvp-stm8.html). Close STVP before the use.
+3. In PowerShell in the project folder:
+```powershell
+stm8flash -c stlinkv2 -p stm8s003f3 -s flash -w Release/in12v3clock.s19      # write the firmware, the clock restarts
+```
+Success: `OK` and `Bytes written: ...` in the output. The settings are kept. The lines `libusb: warning` can be ignored.
+
+Optional:
+```powershell
+stm8flash -c stlinkv2 -p stm8s003f3 -s flash -w SDCC/main.s19       # the SDCC firmware instead of the Cosmic one
+stm8flash -c stlinkv2 -p stm8s003f3 -s flash -v Release/in12v3clock.s19      # verify
+stm8flash -c stlinkv2 -p stm8s003f3 -R                              # restart the clock: it is stopped after a verify or a read
+stm8flash -c stlinkv2 -p stm8s003f3 -s eeprom -w in12v3clock_Programmer/in12v3clock_STVP_data.hex   # reset the settings to the defaults
+```
+A new chip: set the option byte `AFR0` once with STVP (see above), without it the green backlight does not work.
+
 ### Linux / macOS: stm8flash
 [stm8flash](https://github.com/vdudouyt/stm8flash) works with ST-LINK V2 (on Linux add the udev rule from its README
 or run with `sudo`):
@@ -300,7 +321,6 @@ stm8flash -c stlinkv2 -p stm8s003f3 -s eeprom -w in12v3clock_Programmer/in12v3cl
 printf '\x00\x00\xff\x01\xfe\x00\xff\x00\xff\x00\xff' > opt.bin
 stm8flash -c stlinkv2 -p stm8s003f3 -s opt -w opt.bin
 ```
-The stm8flash commands are not tested by the author on this board (the Windows way is).
 
 ---
 
