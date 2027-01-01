@@ -8,6 +8,7 @@ Alternate firmware for the GeekStyles IN12 V3 Nixie nixieclock PCB.
   - the time can be set from the PC through the ST-LINK, to the second ([how to](#setting-the-time-from-the-pc)), by [eg-ops](https://github.com/eg-ops);
   - 2 new colon modes: slow pulses of 6 s and 10 s (menu item 1.3, 8 modes in total), all the slow pulses are in step with the minute;
   - protection against RTC read errors: a wrong digit could appear for a moment;
+  - flashes of the colon and digits at the ends of the slow pulses are fixed (a lost timer interrupt, seen mostly at 400 Hz);
   - SDCC 4.6 is supported. Cosmic: ~6.9 KB of 8 KB.
 - **2.00**: Rework of the firmware:
   - day and night modes with smooth brightness change, separate digits and backlight brightness, the night digits can be off;
@@ -435,7 +436,7 @@ see [Setting the Time from the PC](#setting-the-time-from-the-pc).
     **2.2** Digits, night: `0, 5–99%` (`0` — digits and colon are off at night)  
     **2.3** Backlight, day: `0–99%`, perceptually linear (CIE lightness)  
     **2.4** Backlight, night: `0–99%`  
-    **2.5** Digits PWM frequency: `0` — 100 Hz (default), `1` — 200 Hz, `2` — 400 Hz (experimental: at a low brightness some cathodes may not glow fully); shown at the night brightness to see the flicker  
+    **2.5** Digits PWM frequency: `0` — 100 Hz (default), `1` — 200 Hz, `2` — 400 Hz (experimental: at a low brightness some cathodes do not glow fully, mostly the lower part of `7`: at 400 Hz at 5–10%, at 200 Hz at 5%); shown at the night brightness to see the flicker  
 
     **3. Night**  
     **3.1** Night interval: `0` — Off (day settings all the time), `1` — On  
