@@ -25,7 +25,7 @@ static uint16_t	dimLevel;													// on time of the dim digits, timer ticks
 static uint8_t	bright0;													// current digits brightness, %
 static uint8_t	pwmDiv = 1;												// TIM2 periods in 10ms
 static uint8_t	dotPulseCounter;
-static uint8_t	dotOdd;														// odd second, for the 2s pulse
+static uint8_t	dotSec;														// seconds 0..59: the slow modes are in step with the minute
 volatile uint8_t flag10ms;
 
 static void displayRender(void);
@@ -201,17 +201,19 @@ void displayWaitLongPhase(void)
 	}
 }
 
-// at a new second
-void displayDotPulse (uint8_t odd)
+// at a new second, sec - the seconds 0..59
+void displayDotPulse (uint8_t sec)
 {
 	dotPulseCounter = 0;
-	dotOdd = odd;
+	dotSec = sec;
 }
 
 // every 10ms in the time display, works 1s after displayDotPulse() only
 void displayDotPulseProc (void)
 {
 	uint8_t c = dotPulseCounter;
+	uint8_t n, sec;
+	uint16_t p, seg;
 	
 	if (c < 100) {
 		switch (e.colonBlinkingType) {
@@ -222,15 +224,27 @@ void displayDotPulseProc (void)
 				displayDot(100);
 				break;
 			case 3:																		// 2s: 0.5s lights up, 0.5s on, 0.5s goes out, 0.5s off
-				c = (c < 50) ? c * 2 + 2 : 100;					// 2..100, then hold
-				if (dotOdd) {c = 100 - c;}
+			case 6:																		// the same, 6s: 1.5s steps
+			case 7:																		// the same, 10s: 2.5s steps
+				n = (e.colonBlinkingType == 3) ? 1 : (e.colonBlinkingType == 6) ? 3 : 5;	// seconds in a half cycle
+				// the second in the cycle (60s is a multiple of it). Not "dotSec % (2*n)": SDCC 4.5 lost dotSec there
+				// (--max-allocs-per-node 100000) and divided 2*n by itself, the cycle started again every second
+				for (sec = dotSec; sec >= 2*n; sec -= 2*n) {}
+				p = (uint16_t)sec * 100 + c;						// 10ms ticks from the cycle start
+				seg = 50 * n;														// ticks in a step
+				c = (uint8_t)((p % seg + 1) * 100 / seg);	// ramp up to 100
+				switch (p / seg){
+					case 1: c = 100; break;
+					case 2: c = 100 - c; break;
+					case 3: c = 0; break;
+				}
 				displayDotLevel((uint16_t)c * c);			// square: the eye sees the low part of the ramp better
 				break;
 			case 4:																		// 0.5s on, 0.5s off
 				displayDot(c < 50 ? 100 : 0);
 				break;
 			case 5:																		// 1s on, 1s off
-				displayDot(dotOdd ? 0 : 100);
+				displayDot((dotSec & 1) ? 0 : 100);
 				break;
 			default:
 				displayDot(0);
@@ -240,17 +254,28 @@ void displayDotPulseProc (void)
 	}
 }
 
+/*
+Clear the TIM2 flags by a byte write only (rc_w0: writing 1 does not change a flag). A bit clear (bres) reads SR1 and
+writes it back: a flag set in between is lost. The dot CC2 is often a few ticks before the update, so the update was lost:
+for a whole period the digits were off and the dot was on (seen at 400Hz on the slow pulses).
+*/
+#define TIM2_CLEAR(flags)		(sfr_TIM2.SR1.byte = (uint8_t)~(flags))
+
 ISR_HANDLER (TIM2_UPD_ISR, _TIM2_OVR_UIF_VECTOR_)
 {
 	static uint8_t pwmCount;
 	
 	DOT_PIN = 0;
+	// a short dot pulse: CC2 comes just before the update, but the update ISR has the higher priority and is run first.
+	// The late CC2 would switch the dot on for the whole next period (a flash at the ends of the ramp, mostly at 400Hz):
+	// drop it. Not at the almost full brightness: there CC2 is at the period start and belongs to this period
+	if (sfr_TIM2.CCR2H.byte) {TIM2_CLEAR(0x04);}
 	hc595ChainShiftOut(frames[front]);
 	if (++pwmCount >= pwmDiv){
 		pwmCount = 0;
 		flag10ms = 1;
 	}
-	sfr_TIM2.SR1.UIF = 0;
+	TIM2_CLEAR(0x01);		// UIF
   return;
 } // TIM2_UPD_ISR
 
@@ -262,13 +287,13 @@ ISR_HANDLER (TIM2_CAP_ISR, _TIM2_CAPCOM_CC1IF_VECTOR_)
 		if (sfr_TIM2.IER.CC1IE){
 			hc595ChainShiftOut(frames[front] + FRAME_SIZE);
 		}
-		sfr_TIM2.SR1.CC1IF = 0;
+		TIM2_CLEAR(0x02);		// CC1IF
 	}
 	if(sfr_TIM2.SR1.CC3IF){
 		if (sfr_TIM2.IER.CC3IE){
 			hc595ChainShiftOut(frames[front] + 2*FRAME_SIZE);
 		}
-		sfr_TIM2.SR1.CC3IF = 0;
+		TIM2_CLEAR(0x08);		// CC3IF
 	}
 	
 	//for dot
@@ -277,7 +302,7 @@ ISR_HANDLER (TIM2_CAP_ISR, _TIM2_CAPCOM_CC1IF_VECTOR_)
 		if (sfr_TIM2.IER.CC2IE){
 			DOT_PIN = 1;
 		}
-		sfr_TIM2.SR1.CC2IF = 0;
+		TIM2_CLEAR(0x04);		// CC2IF
 	}
   return;
 } // TIM2_CAP_ISR

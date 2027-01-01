@@ -4,12 +4,18 @@
 Alternate firmware for the GeekStyles IN12 V3 Nixie nixieclock PCB.
 
 ## Version
-> **Branch `dave`:** the same firmware 2.00 with other defaults (GitHub issue #2): leading zero on, 12-hour format,
+> **Branch `dave`:** the same firmware 2.01 with other defaults (GitHub issue #2): leading zero on, 12-hour format,
 > colon pulse every second, digits and backlight at full brightness, night mode off, backlight on day and night,
 > color R 255, G 100, B 50, cathode poisoning prevention every 10 minutes. The defaults are applied when the EEPROM
 > is empty or has a different layout (for example after the original firmware), or when flashed with the default
 > EEPROM file. All settings can be changed in the menu as usual.
 
+- **2.01**: the settings of 2.00 are kept after the update:
+  - the time can be set from the PC through the ST-LINK, to the second ([how to](#setting-the-time-from-the-pc)), by [eg-ops](https://github.com/eg-ops);
+  - 2 new colon modes: slow pulses of 6 s and 10 s (menu item 1.3, 8 modes in total), all the slow pulses are in step with the minute;
+  - protection against RTC read errors: a wrong digit could appear for a moment;
+  - flashes of the colon and digits at the ends of the slow pulses are fixed (a lost timer interrupt, seen mostly at 400 Hz);
+  - SDCC 4.6 is supported. Cosmic: ~6.9 KB of 8 KB.
 - **2.00**: Rework of the firmware:
   - day and night modes with smooth brightness change, separate digits and backlight brightness, the night digits can be off;
   - perceptually linear backlight brightness (CIE lightness), backlight on/off by K2 for day and night separately;
@@ -19,7 +25,7 @@ Alternate firmware for the GeekStyles IN12 V3 Nixie nixieclock PCB.
   - 6 colon modes, leading zero, 12/24-hour format;
   - settings menu by groups, the night start and end set as a time;
   - DS3231: ~100 kHz I2C, the oscillator is enabled, the lost time (empty battery) is reset to 00:00;
-  - command line build and flashing (`tools/`), many bug fixes. Cosmic: ~6.6 KB of 8 KB.
+  - command line build and flashing (`tools/`), many bug fixes.
 - **1.00**: Initial release.
 
 ## Description
@@ -65,7 +71,7 @@ What to install (Windows):
 | Tool | Needed for | Where | Default path (used if no path is set) |
 |------|-----------|-------|----------------------------------------|
 | **Cosmic CXSTM8** (free license, registration) | build, the main compiler | [cosmicsoftware.com](https://www.cosmicsoftware.com/download_stm8_free.php) | `C:\Program Files (x86)\COSMIC\FSE_Compilers\CXSTM8` |
-| **SDCC** 4.x (4.5 is tested) | build, alternative (the binary is ~0.8 KB larger) | [sdcc.sourceforge.net](https://sdcc.sourceforge.net) | `C:\Program Files\SDCC\bin` |
+| **SDCC** 4.x (4.6 is tested, 4.5 works) | build, alternative (the binary is ~0.8 KB larger) | [sdcc.sourceforge.net](https://sdcc.sourceforge.net) | `C:\Program Files\SDCC\bin` |
 | **Python 3** | build and flash scripts in `tools/` | [python.org](https://www.python.org) | in `PATH` |
 | **ST Visual Programmer (STVP)** + ST-LINK driver | flashing (`STVP_CmdLine.exe`) | [st.com](https://www.st.com/en/development-tools/stvp-stm8.html) | `C:\Program Files (x86)\STMicroelectronics\st_toolset\stvp\STVP_CmdLine.exe` |
 | **VS Code** + C/C++ extension | editor (optional) | [code.visualstudio.com](https://code.visualstudio.com) | |
@@ -222,7 +228,7 @@ Q7 -> 2003A U14 I5, O5-> N1 9
 
  **When using SDCC:**
  - Windows: VS Code task `Build SDCC` or `python tools/build.py sdcc` (see below).
- - Linux / macOS: install `sdcc` (4.5 is tested, older versions may not fit into 8 KB), `make`, `binutils`, then in the project folder:
+ - Linux / macOS: install `sdcc` (4.6 is tested, 4.5 works, older versions may not fit into 8 KB), `make`, `binutils`, then in the project folder:
    - `make` — build to `build/sdcc/main.ihx` and `main.s19`, `make clean` — remove the build;
    - `make flash` — flash through ST-LINK V2 with [stm8flash](https://github.com/vdudouyt/stm8flash) (option bytes and EEPROM are not touched).
  - Or use the precompiled files (`main.s19` or `main.ihx`) located in the `SDCC` directory.
@@ -236,6 +242,7 @@ Q7 -> 2003A U14 I5, O5-> N1 9
    (shows the reset cause at start), `-DAP_TEST` (test: the time runs 6 times faster, antipoisoning every minute).
  - `python tools/eedata.py` regenerates the default EEPROM file from the sources (after a change of the settings layout).
  - `python tools/flash.py [release] [sdcc] [data]` flashes `build/cosmic/in12v3clock.s19` through ST-LINK (SWIM) with `STVP_CmdLine`, option bytes are not touched; `data` also writes the default EEPROM file; `release` flashes the precompiled `Release/in12v3clock.s19` (no compiler needed).
+ - `python tools/settime.py` sets the clock time from the PC (needs `stm8flash`), see [Setting the Time from the PC](#setting-the-time-from-the-pc).
 2. Flash the firmware, see [Flashing](#flashing).
 3. Verify the board's functionality.
 
@@ -297,6 +304,49 @@ The stm8flash commands are not tested by the author on this board (the Windows w
 
 ---
 
+## Setting the Time from the PC
+`tools/settime.py` sets the clock to the PC time through the ST-LINK, to the second. No buttons are needed, the settings are kept.
+
+**What you need:**
+- the clock with the firmware 2.01 or newer;
+- an ST-LINK V2 connected as for [flashing](#flashing), the clock powered;
+- [stm8flash](https://github.com/vdudouyt/stm8flash) in `PATH` (or its full path in the environment variable `STM8FLASH`).
+  STVP does not fit: its command line cannot save the EEPROM to a file, and the script needs that to keep the settings;
+- Python 3.9 or newer (on Windows also `python -m pip install tzdata`);
+- the PC time synced with the Internet.
+
+**How to use** (in the project folder; on Windows `python` instead of `python3`):
+```bash
+python3 tools/settime.py --tz Europe/Berlin      # your time zone, without --tz: Europe/Minsk
+```
+Run it twice the first time. The script measures the delay of `stm8flash` on every run and keeps it for the next one
+(in `tools/.settime_delay`): the first run can be about 1 s off, from the second one the error is ~0.01 s.
+The output looks like this:
+```
+set 14:25:30 (Europe/Berlin), the clock is ahead by 0.01 s; stm8flash delay 0.85 s (saved for the next run)
+```
+The clock restarts and shows the new time. It does not know about the daylight saving time: run the script again after the change.
+
+**stm8flash on Windows:** the authors do not publish a binary. Two ways:
+- take `stm8flash.exe` from the [releases of the fork for Windows](https://github.com/siliverst/stm8flash/releases)
+  and put it into a folder from `PATH`. It works with the ST-LINK driver installed with STVP, close STVP before the use;
+- WSL 2 with [usbipd-win](https://github.com/dorssel/usbipd-win), build `stm8flash` and run the script inside WSL.
+  In PowerShell: `usbipd list`, then `usbipd bind --busid <id>` (once, as administrator) and `usbipd attach --wsl --busid <id>`.
+  While the ST-LINK is attached to WSL, STVP does not see it; to return it: `usbipd detach --busid <id>`.
+
+**If it does not work:**
+
+| Message | Reason |
+|---------|--------|
+| `stm8flash failed (ST-LINK attached? clock powered?)` | no connection: check the wires, the clock power, and that STVP is closed |
+| `EEPROM layout magic is not 0x5D` | the clock has another firmware (original, 1.00) or a version that does not match these sources: flash it from this folder |
+| `the firmware did not take the time` | the firmware is older than this function: flash the current one |
+
+**How it works:** the script reads the EEPROM, adds the time after the settings, writes it back and resets the chip
+exactly on a whole second. At start the firmware finds the time in the EEPROM, sets the DS3231 and clears the mark.
+
+---
+
 # **Clock Control and Setup Guide**
 
 <details>
@@ -341,6 +391,9 @@ In the 12-hour format the hours are set as 12, 1…11 (AM, the colon is on), the
 If the RTC battery was empty or removed while the clock was off (DS3231 oscillator stop flag),
 the clock starts at 00:00 — set the time again.
 
+The time can also be set from the PC through the ST-LINK, to the second:
+see [Setting the Time from the PC](#setting-the-time-from-the-pc).
+
 ---
 
 ## **Backlight Color Adjustment Mode:**
@@ -380,13 +433,16 @@ the clock starts at 00:00 — set the time again.
          `3` — Slow pulse: lights up smoothly (0.5 s), stays on (0.5 s), goes out smoothly (0.5 s), stays off (0.5 s)  
          `4` — Blinking: 0.5 s on, 0.5 s off  
          `5` — Slow blinking: 1 s on, 1 s off  
+         `6` — Slower pulse: as `3`, 3 times slower (1.5 s steps, 6 s cycle)  
+         `7` — Slowest pulse: as `3`, 5 times slower (2.5 s steps, 10 s cycle)  
+         The pulses `3`, `6`, `7` are in step with the minute: a cycle starts at the second 00.  
 
     **2. Brightness** (counts down 99 → 0 and shows the brightness being set; `99` is the full brightness, 100%)  
     **2.1** Digits, day: `5–99%`  
     **2.2** Digits, night: `0, 5–99%` (`0` — digits and colon are off at night)  
     **2.3** Backlight, day: `0–99%`, perceptually linear (CIE lightness)  
     **2.4** Backlight, night: `0–99%`  
-    **2.5** Digits PWM frequency: `0` — 100 Hz (default), `1` — 200 Hz, `2` — 400 Hz (experimental: at a low brightness some cathodes may not glow fully); shown at the night brightness to see the flicker  
+    **2.5** Digits PWM frequency: `0` — 100 Hz (default), `1` — 200 Hz, `2` — 400 Hz (experimental: at a low brightness some cathodes do not glow fully, mostly the lower part of `7`: at 400 Hz at 5–10%, at 200 Hz at 5%); shown at the night brightness to see the flicker  
 
     **3. Night**  
     **3.1** Night interval: `0` — Off (day settings all the time), `1` — On  
